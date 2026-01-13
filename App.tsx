@@ -17,9 +17,8 @@ const App: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const retryCountRef = useRef(0);
 
-  // URLs Actualizadas de n8n Producción
   const GET_DATA_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/c5771805-8443-4d72-af1b-e855eaaeff9e';
-  const UPDATE_OT_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook-test/83d3f040-5bec-4441-b16c-089f29407696';
+  const UPDATE_OT_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/83d3f040-5bec-4441-b16c-089f29407696';
 
   const fetchOTs = useCallback(async (isRetry = false) => {
     if (!isRetry) {
@@ -29,80 +28,72 @@ const App: React.FC = () => {
     
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000); 
+      const timeoutId = setTimeout(() => controller.abort(), 12000); 
       
-      // Cache busting para datos en tiempo real
-      const url = `${GET_DATA_WEBHOOK}?_refresh=${Date.now()}`;
+      const url = `${GET_DATA_WEBHOOK}?t=${Date.now()}&r=${Math.random()}`;
 
       const response = await fetch(url, { 
         method: 'GET',
         signal: controller.signal,
         headers: { 
           'Accept': 'application/json',
-          'Cache-Control': 'no-cache'
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache'
         },
-        mode: 'cors'
+        mode: 'cors',
+        credentials: 'omit'
       });
       
       clearTimeout(timeoutId);
 
-      if (response.ok) {
-        const data = await response.json();
-        if (Array.isArray(data)) {
-          // Mapeo exhaustivo para cubrir nombres de columnas en español e inglés/normalizados
-          const normalizedData = data.map((item: any) => ({
-            id_ot: String(item.id_ot || item.ID || item['ID'] || item.row_number || Math.floor(Math.random() * 10000)),
-            cliente: item.cliente || item['Cliente'] || 'Sin Cliente',
-            vehiculo: item.vehiculo || item['Vehículo'] || 'Sin Vehículo',
-            patente: item.patente || item['Patente'] || 'S/P',
-            trabajo: item.trabajo || item['Trabajo'] || 'Sin detalle',
-            prioridad: (item.prioridad || item['Prioridad'] || Priority.MEDIA) as Priority,
-            estado: (item.estado || item['Estado'] || Status.ABIERTA) as Status,
-            mecanico_asignado: item.mecanico_asignado || item['Mecánico Asignado'] || item['mecanico'] || '',
-            fecha_inicio: item.fecha_inicio || item['Fecha de Inicio'] || new Date().toLocaleDateString('es-AR'),
-            fecha_fin: item.fecha_fin || item['Fecha de Fin'] || '',
-            observaciones: item.observaciones || item['Observaciones'] || ''
-          }));
-          setOts(normalizedData);
-          setError(null);
-          retryCountRef.current = 0;
-        } else {
-          setOts([]);
-        }
+      if (!response.ok) {
+        throw new Error(`Servidor respondió con código ${response.status}`);
+      }
+
+      const data = await response.json();
+      
+      if (Array.isArray(data)) {
+        const normalizedData = data.map((item: any) => ({
+          id_ot: String(item.id_ot || item.ID || item['ID'] || item.row_number || Math.floor(Math.random() * 10000)),
+          cliente: item.cliente || item['Cliente'] || 'Sin Cliente',
+          vehiculo: item.vehiculo || item['Vehículo'] || 'Sin Vehículo',
+          patente: item.patente || item['Patente'] || 'S/P',
+          trabajo: item.trabajo || item['Trabajo'] || 'Sin detalle',
+          prioridad: (item.prioridad || item['Prioridad'] || Priority.MEDIA) as Priority,
+          estado: (item.estado || item['Estado'] || Status.ABIERTA) as Status,
+          mecanico_asignado: item.mecanico_asignado || item['Mecánico Asignado'] || item['mecanico'] || '',
+          fecha_inicio: item.fecha_inicio || item['Fecha de Inicio'] || new Date().toLocaleDateString('es-AR'),
+          fecha_fin: item.fecha_fin || item['Fecha de Fin'] || '',
+          observaciones: item.observaciones || item['Observaciones'] || ''
+        }));
+        setOts(normalizedData);
+        setError(null);
+        retryCountRef.current = 0;
       } else {
-        throw new Error(`HTTP ${response.status}`);
+        setOts([]);
       }
     } catch (err: any) {
       console.error("Fetch Error:", err);
-      
       if (retryCountRef.current < 1) {
         retryCountRef.current++;
-        setTimeout(() => fetchOTs(true), 2000);
+        setTimeout(() => fetchOTs(true), 1500);
         return;
       }
-
-      setError("Error de sincronización con Google Sheets. Verifique la conexión.");
-      
-      if (ots.length === 0) {
-        setOts([{
-          id_ot: "REINTENTO", 
-          cliente: "SISTEMA EN ESPERA", 
-          vehiculo: "Error de Red", 
-          patente: "---",
-          trabajo: "Haga clic en refrescar para intentar conectar nuevamente con n8n.", 
-          prioridad: Priority.BAJA, 
-          estado: Status.PENDIENTE_INGRESO,
-          mecanico_asignado: "Sistema", 
-          fecha_inicio: ""
-        }]);
-      }
+      let mensajeError = "No se pudo conectar con el servidor.";
+      if (err.name === 'AbortError') mensajeError = "Tiempo de espera agotado.";
+      else if (err.message.includes('Failed to fetch')) mensajeError = "Error de conexión/CORS.";
+      setError(mensajeError);
     } finally {
       if (!isRetry) setIsLoading(false);
     }
-  }, [ots.length]);
+  }, []);
 
   useEffect(() => {
-    if (currentUser) fetchOTs();
+    if (currentUser) {
+      fetchOTs();
+      const interval = setInterval(() => fetchOTs(true), 120000);
+      return () => clearInterval(interval);
+    }
   }, [currentUser, fetchOTs]);
 
   const handleLogin = (user: User) => {
@@ -119,7 +110,7 @@ const App: React.FC = () => {
 
   const handleCreateOTSuccess = () => {
     setView('dashboard');
-    setTimeout(() => fetchOTs(), 3000); 
+    setTimeout(() => fetchOTs(), 2000); 
   };
 
   const navigateToDetail = (ot: OT) => {
@@ -150,7 +141,7 @@ const App: React.FC = () => {
         alert("Error al actualizar la OT.");
       }
     } catch (e) {
-      alert("Error de conexión al servidor de actualizaciones.");
+      alert("Error de red.");
     } finally {
       setIsLoading(false);
     }
@@ -176,7 +167,7 @@ const App: React.FC = () => {
             <div className="hidden sm:block">
               <h1 className="text-lg font-bold leading-none">TruckTrack</h1>
               <p className="text-[10px] text-blue-400 uppercase font-black mt-1">
-                {isLoading ? 'Sincronizando...' : 'Producción Live'}
+                {isLoading ? 'Sincronizando...' : 'Conectado'}
               </p>
             </div>
           </div>
@@ -184,8 +175,8 @@ const App: React.FC = () => {
             <button 
               onClick={() => fetchOTs()} 
               disabled={isLoading} 
-              className={`p-3 bg-slate-800 rounded-xl border border-slate-700 transition-all active:scale-90 ${isLoading ? 'opacity-50' : ''}`}
-              title="Refrescar desde Google Sheets"
+              className={`p-3 bg-slate-800 rounded-xl border border-slate-700 transition-all active:scale-90 ${isLoading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-700'}`}
+              title="Refrescar datos"
             >
               <svg className={`w-5 h-5 text-blue-400 ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
             </button>
@@ -197,22 +188,22 @@ const App: React.FC = () => {
       </header>
 
       {error && (
-        <div className="bg-orange-600 text-white p-2 text-[10px] sm:text-xs font-black text-center uppercase tracking-widest z-40">
+        <div className="bg-amber-600 text-white p-2 text-[10px] sm:text-xs font-black text-center uppercase tracking-widest z-40 animate-pulse">
           ⚠️ {error}
         </div>
       )}
 
       <main className="flex-1 flex justify-center p-0 sm:p-4">
-        <div className="w-full max-w-5xl bg-slate-50 sm:rounded-[2rem] sm:border border-slate-200 overflow-hidden flex flex-col shadow-inner">
+        <div className="w-full max-w-5xl bg-slate-50 sm:rounded-[2rem] sm:border border-slate-200 overflow-hidden flex flex-col shadow-inner relative">
           <div className="flex-1 overflow-y-auto pb-24 custom-scrollbar">
             {isLoading && ots.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-32 space-y-4">
                 <div className="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-                <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">Conectando con la base de datos...</p>
+                <p className="text-slate-400 font-bold text-xs uppercase tracking-widest">Obteniendo Órdenes de Trabajo...</p>
               </div>
             ) : (
               <>
-                {view === 'dashboard' && currentUser.rol === UserRole.ADMIN && (
+                {currentUser.rol === UserRole.ADMIN && (
                   <AdminDashboard 
                     ots={ots} 
                     onCreateClick={() => setView('create')} 
@@ -221,7 +212,7 @@ const App: React.FC = () => {
                     isLoading={isLoading}
                   />
                 )}
-                {view === 'dashboard' && currentUser.rol === UserRole.MECANICO && (
+                {currentUser.rol === UserRole.MECANICO && (
                   <MecanicoDashboard 
                     ots={filterMecanicoOts(ots)} 
                     onOTClick={navigateToDetail} 
@@ -229,11 +220,25 @@ const App: React.FC = () => {
                     isLoading={isLoading}
                   />
                 )}
+                
+                {/* Modales sobre el contenido principal */}
                 {view === 'create' && (
-                  <CreateOTForm onCancel={() => setView('dashboard')} onSubmit={handleCreateOTSuccess} mecanicos={USERS.filter(u => u.rol === UserRole.MECANICO)} />
+                  <CreateOTForm 
+                    onCancel={() => setView('dashboard')} 
+                    onSubmit={handleCreateOTSuccess} 
+                    mecanicos={USERS.filter(u => u.rol === UserRole.MECANICO)} 
+                  />
                 )}
+                
                 {view === 'detail' && selectedOT && (
-                  <OTDetail ot={selectedOT} userRole={currentUser.rol} onBack={() => setView('dashboard')} onUpdate={handleUpdateOT} />
+                  <div className="absolute inset-0 bg-slate-50 z-20">
+                    <OTDetail 
+                      ot={selectedOT} 
+                      userRole={currentUser.rol} 
+                      onBack={() => setView('dashboard')} 
+                      onUpdate={handleUpdateOT} 
+                    />
+                  </div>
                 )}
               </>
             )}
