@@ -1,8 +1,9 @@
 
 import React, { useMemo, useState } from 'react';
-import { OT, Status, Priority } from '../types';
+import { OT, Status, Priority, UserRole } from '../types';
 import OTCard from './OTCard';
-import { STATUS_COLORS } from '../constants';
+import { STATUS_COLORS, USERS } from '../constants';
+import MecanicoDashboard from './MecanicoDashboard';
 
 interface AdminDashboardProps {
   ots: OT[];
@@ -21,6 +22,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
 }) => {
   const [filter, setFilter] = useState<string>('TODAS');
   const [searchQuery, setSearchQuery] = useState('');
+  const [impersonatedMecanico, setImpersonatedMecanico] = useState<string | null>(null);
+
+  const mecanicosDisponibles = USERS.filter(u => u.rol === UserRole.MECANICO);
 
   const stats = useMemo(() => {
     return {
@@ -57,8 +61,67 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
     });
   }, [ots, filter, searchQuery]);
 
+  // Función para filtrar OTs cuando el admin está en modo "Ver como mecánico"
+  const getOtsForImpersonated = (mecanicoNombre: string) => {
+    return ots.filter(ot => {
+      const assigned = String(ot.mecanico_asignado || '').toLowerCase();
+      const me = mecanicoNombre.toLowerCase().trim();
+      return assigned.includes(me);
+    });
+  };
+
+  if (impersonatedMecanico) {
+    return (
+      <div className="space-y-4">
+        <div className="bg-blue-600 p-4 text-white flex justify-between items-center animate-in slide-in-from-top duration-300">
+          <div className="flex items-center gap-4">
+            <span className="text-xl">👁️</span>
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest opacity-80">Modo Espejo Activo</p>
+              <h3 className="font-bold">Viendo como: <span className="uppercase">{impersonatedMecanico}</span></h3>
+            </div>
+          </div>
+          <button 
+            onClick={() => setImpersonatedMecanico(null)}
+            className="bg-white text-blue-600 px-4 py-2 rounded-xl font-black text-[10px] uppercase shadow-lg active:scale-95 transition-all"
+          >
+            Volver a Admin
+          </button>
+        </div>
+        <MecanicoDashboard 
+          ots={getOtsForImpersonated(impersonatedMecanico)}
+          onOTClick={onOTClick}
+          onRefresh={onRefresh}
+          isLoading={isLoading}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 sm:p-8 space-y-8 animate-in fade-in duration-700">
+      
+      {/* Selector de Modo Espejo para Admin */}
+      <div className="bg-white p-4 rounded-3xl border border-blue-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-blue-50 rounded-lg">
+            <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+          </div>
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Auditoría: Ver como mecánico</p>
+        </div>
+        <div className="flex flex-wrap gap-2 justify-center">
+          {mecanicosDisponibles.map(m => (
+            <button
+              key={m.id}
+              onClick={() => setImpersonatedMecanico(m.nombre)}
+              className="px-3 py-1.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-700 rounded-xl text-[10px] font-bold transition-all uppercase"
+            >
+              {m.nombre}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* KPI Header Section */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
