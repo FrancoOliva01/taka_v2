@@ -45,23 +45,30 @@ const Login: React.FC<LoginProps> = ({ onLogin, users }) => {
 
       <div className="glass-dark w-full max-w-md rounded-[2.5rem] p-8 sm:p-12 relative z-10 animate-fade-in-up transition-all duration-500">
         <div className="text-center mb-10">
-          <button
-            onClick={() => setSelectedUser(null)}
-            disabled={!selectedUser}
-            className={`inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl mb-6 shadow-2xl shadow-blue-500/30 ring-1 ring-white/10 transition-all duration-500 ${selectedUser ? 'scale-75 mb-2' : 'group-hover:scale-110'}`}
-          >
-            {selectedUser ? (
-              <span className="text-3xl font-black text-white">{selectedUser.nombre.charAt(0)}</span>
-            ) : (
-              <span className="text-white text-3xl font-black tracking-tighter">TT</span>
-            )}
-          </button>
-          <h1 className="text-3xl font-black text-white tracking-tight mb-2">
-            {selectedUser ? `Hola, ${selectedUser.nombre.split(' ')[0]}` : 'TruckTrack'}
-          </h1>
-          <p className="text-slate-400 font-medium tracking-wide text-sm uppercase">
-            {selectedUser ? 'Ingresa tu PIN de acceso' : 'Gestión de Taller Inteligente'}
-          </p>
+          {selectedUser ? (
+            <>
+              <button
+                onClick={() => setSelectedUser(null)}
+                className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl mb-6 shadow-2xl shadow-blue-500/30 ring-1 ring-white/10 transition-all duration-500 scale-75 mb-2"
+              >
+                <span className="text-3xl font-black text-white">{selectedUser.nombre.charAt(0)}</span>
+              </button>
+              <h1 className="text-3xl font-black text-white tracking-tight mb-2">
+                Hola, {selectedUser.nombre.split(' ')[0]}
+              </h1>
+              <p className="text-slate-400 font-medium tracking-wide text-sm uppercase">
+                Ingresa tu PIN de acceso
+              </p>
+            </>
+          ) : (
+            <div className="flex flex-col items-center animate-in zoom-in duration-500">
+              <img
+                src="/taka_logo.png"
+                alt="TAKA Soluciones"
+                className="w-64 h-auto object-contain drop-shadow-2xl mb-6 hover:scale-105 transition-transform duration-500"
+              />
+            </div>
+          )}
         </div>
 
         {!selectedUser ? (
@@ -96,10 +103,10 @@ const Login: React.FC<LoginProps> = ({ onLogin, users }) => {
                 <div
                   key={i}
                   className={`w-4 h-4 rounded-full border-2 transition-all duration-200 ${pin.length > i
-                      ? 'bg-blue-500 border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)] scale-110'
-                      : error
-                        ? 'bg-red-500/20 border-red-500 animate-pulse'
-                        : 'bg-transparent border-slate-600'
+                    ? 'bg-blue-500 border-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.5)] scale-110'
+                    : error
+                      ? 'bg-red-500/20 border-red-500 animate-pulse'
+                      : 'bg-transparent border-slate-600'
                     }`}
                 />
               ))}

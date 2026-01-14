@@ -176,17 +176,13 @@ const App: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-100 via-zinc-100 to-indigo-50 font-sans text-slate-900 pb-20 sm:pb-0">
       <header className="fixed top-2 sm:top-6 left-2 sm:left-6 right-2 sm:right-6 z-50 rounded-2xl glass-dark p-3 sm:p-4 flex justify-center shadow-2xl transition-all duration-300 animate-fade-in-up">
-        <div className="w-full max-w-7xl flex justify-between items-center">
+        <div className="max-w-[1920px] mx-auto px-4 sm:px-8 py-5 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-2.5 rounded-xl shadow-lg shadow-blue-500/30 ring-1 ring-white/20">
-              <h1 className="text-xl font-black tracking-tighter text-white">TT</h1>
-            </div>
-            <div className="hidden sm:block">
-              <h1 className="text-lg font-bold leading-none text-white tracking-tight">TruckTrack</h1>
-              <p className="text-[10px] text-blue-400 uppercase font-black mt-0.5 tracking-widest">
-                {isManagementRole ? (currentUser.rol === UserRole.ADMIN ? 'Gestión Central' : 'Supervisión') : `Operario: ${currentUser.nombre}`}
-              </p>
-            </div>
+            <img
+              src="/taka_logo.png"
+              alt="TAKA Soluciones"
+              className="h-12 w-auto object-contain hover:opacity-90 transition-opacity"
+            />
           </div>
           <div className="flex items-center gap-3">
             <button onClick={() => fetchOts()} disabled={isLoading} className="p-2.5 sm:p-3 bg-slate-800/50 hover:bg-slate-700 rounded-xl transition-all active:scale-95 border border-white/10 group">
