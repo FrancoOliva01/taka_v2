@@ -16,6 +16,7 @@ export enum Status {
 
 export enum UserRole {
   ADMIN = 'ADMIN',
+  SUPERVISOR = 'SUPERVISOR',
   MECANICO = 'MECANICO'
 }
 
@@ -23,6 +24,7 @@ export interface User {
   id: string;
   nombre: string;
   rol: UserRole;
+  password?: string; // PIN o contraseña
 }
 
 export interface OT {

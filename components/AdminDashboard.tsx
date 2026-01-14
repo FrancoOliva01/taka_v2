@@ -1,9 +1,10 @@
 
 import React, { useMemo, useState } from 'react';
-import { OT, Status, Priority, UserRole } from '../types';
+import { OT, Status, Priority, UserRole, User } from '../types';
 import OTCard from './OTCard';
-import { STATUS_COLORS, USERS } from '../constants';
+import { STATUS_COLORS } from '../constants';
 import MecanicoDashboard from './MecanicoDashboard';
+import UserManagement from './UserManagement';
 
 interface AdminDashboardProps {
   ots: OT[];
@@ -11,20 +12,31 @@ interface AdminDashboardProps {
   onOTClick: (ot: OT) => void;
   onRefresh?: () => void;
   isLoading?: boolean;
+  currentUser: User;
+  users: User[];
+  onUpdateUser: (userId: string, newRole: UserRole) => void;
+  onCreateUser: (newUser: Omit<User, 'id'>) => void;
+  onDeleteUser: (userId: string) => void;
 }
 
-const AdminDashboard: React.FC<AdminDashboardProps> = ({ 
-  ots, 
-  onCreateClick, 
-  onOTClick, 
+const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  ots,
+  onCreateClick,
+  onOTClick,
   onRefresh,
-  isLoading 
+  isLoading,
+  currentUser,
+  users,
+  onUpdateUser,
+  onCreateUser,
+  onDeleteUser
 }) => {
   const [filter, setFilter] = useState<string>('TODAS');
   const [searchQuery, setSearchQuery] = useState('');
   const [impersonatedMecanico, setImpersonatedMecanico] = useState<string | null>(null);
+  const [showUserManagement, setShowUserManagement] = useState(false);
 
-  const mecanicosDisponibles = USERS.filter(u => u.rol === UserRole.MECANICO);
+  const mecanicosDisponibles = users.filter(u => u.rol === UserRole.MECANICO);
 
   const stats = useMemo(() => {
     return {
@@ -32,8 +44,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
       proceso: ots.filter(ot => ot.estado === Status.EN_PROCESO).length,
       urgentes: ots.filter(ot => ot.prioridad === Priority.URGENTE && ot.estado !== Status.TERMINADA).length,
       mecanicos: ots.reduce((acc: any, ot) => {
-        const names = Array.isArray(ot.mecanico_asignado) 
-          ? ot.mecanico_asignado 
+        const names = Array.isArray(ot.mecanico_asignado)
+          ? ot.mecanico_asignado
           : String(ot.mecanico_asignado).split(',').map(s => s.trim()).filter(Boolean);
         names.forEach(n => {
           if (ot.estado !== Status.TERMINADA) acc[n] = (acc[n] || 0) + 1;
@@ -45,15 +57,15 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const filteredOts = useMemo(() => {
     return ots.filter(ot => {
-      const matchesFilter = filter === 'TODAS' || 
+      const matchesFilter = filter === 'TODAS' ||
         (filter === 'URGENTES' && ot.prioridad === Priority.URGENTE) ||
         (filter === 'PROCESO' && ot.estado === Status.EN_PROCESO) ||
         (filter === 'PENDIENTES' && ot.estado === Status.PENDIENTE_INGRESO);
-      
+
       const search = searchQuery.toLowerCase();
-      const matchesSearch = ot.patente.toLowerCase().includes(search) || 
-                            ot.cliente.toLowerCase().includes(search);
-      
+      const matchesSearch = ot.patente.toLowerCase().includes(search) ||
+        ot.cliente.toLowerCase().includes(search);
+
       return matchesFilter && matchesSearch;
     }).sort((a, b) => {
       const priorityWeight = { [Priority.URGENTE]: 0, [Priority.ALTA]: 1, [Priority.MEDIA]: 2, [Priority.BAJA]: 3 };
@@ -81,14 +93,14 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <h3 className="font-bold">Viendo como: <span className="uppercase">{impersonatedMecanico}</span></h3>
             </div>
           </div>
-          <button 
+          <button
             onClick={() => setImpersonatedMecanico(null)}
             className="bg-white text-blue-600 px-4 py-2 rounded-xl font-black text-[10px] uppercase shadow-lg active:scale-95 transition-all"
           >
             Volver a Admin
           </button>
         </div>
-        <MecanicoDashboard 
+        <MecanicoDashboard
           ots={getOtsForImpersonated(impersonatedMecanico)}
           onOTClick={onOTClick}
           onRefresh={onRefresh}
@@ -100,8 +112,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="p-4 sm:p-8 space-y-8 animate-in fade-in duration-700">
-      
-      {/* Selector de Modo Espejo para Admin */}
+
+      {/* Selector de Modo Espejo para Admin/Supervisor */}
       <div className="bg-white p-4 rounded-3xl border border-blue-100 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2 bg-blue-50 rounded-lg">
@@ -122,28 +134,40 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       </div>
 
+      {currentUser.rol === UserRole.ADMIN && (
+        <div className="flex justify-end">
+          <button
+            onClick={() => setShowUserManagement(true)}
+            className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white rounded-xl shadow-lg hover:shadow-xl hover:scale-105 transition-all active:scale-95"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <span className="text-xs font-black uppercase tracking-widest">Gestionar Equipo</span>
+          </button>
+        </div>
+      )}
+
       {/* KPI Header Section */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 bg-blue-100 rounded-2xl text-blue-600">
+        <div className="bg-white/60 backdrop-blur-md p-6 rounded-[2rem] border border-white/40 shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
+          <div className="absolute right-0 top-0 w-24 h-24 bg-blue-100/50 rounded-bl-[4rem] transition-colors group-hover:bg-blue-200/50"></div>
+          <div className="flex justify-between items-start mb-4 relative z-10">
+            <div className="p-3 bg-blue-100 rounded-2xl text-blue-600 group-hover:scale-110 transition-transform">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
             </div>
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Activas</span>
           </div>
-          <p className="text-4xl font-black text-slate-800 tracking-tighter">{stats.abiertas}</p>
-          <p className="text-xs font-bold text-slate-400 mt-1 uppercase">Órdenes Abiertas</p>
+          <p className="text-4xl font-black text-slate-800 tracking-tighter relative z-10">{stats.abiertas}</p>
+          <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest relative z-10">Órdenes Abiertas</p>
         </div>
 
-        <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm">
-          <div className="flex justify-between items-start mb-4">
-            <div className="p-3 bg-yellow-100 rounded-2xl text-yellow-600">
+        <div className="bg-white/60 backdrop-blur-md p-6 rounded-[2rem] border border-white/40 shadow-sm hover:shadow-md transition-shadow group relative overflow-hidden">
+          <div className="absolute right-0 top-0 w-24 h-24 bg-yellow-100/50 rounded-bl-[4rem] transition-colors group-hover:bg-yellow-200/50"></div>
+          <div className="flex justify-between items-start mb-4 relative z-10">
+            <div className="p-3 bg-yellow-100 rounded-2xl text-yellow-600 group-hover:scale-110 transition-transform">
               <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
             </div>
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Taller</span>
           </div>
-          <p className="text-4xl font-black text-yellow-500 tracking-tighter">{stats.proceso}</p>
-          <p className="text-xs font-bold text-slate-400 mt-1 uppercase">En Proceso</p>
+          <p className="text-4xl font-black text-slate-800 tracking-tighter relative z-10">{stats.proceso}</p>
+          <p className="text-xs font-bold text-slate-400 mt-1 uppercase tracking-widest relative z-10">En Proceso</p>
         </div>
 
         <div className="bg-red-600 p-6 rounded-[2rem] shadow-xl shadow-red-100 text-white relative overflow-hidden group">
@@ -176,35 +200,35 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Main Control Panel */}
       <div className="space-y-6">
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
-          <div className="flex items-center gap-4 w-full lg:w-auto">
-             <div className="relative flex-1 lg:w-80">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </span>
-                <input 
-                  type="text" 
-                  placeholder="Buscar patente o cliente..."
-                  className="w-full bg-slate-100 border-none p-4 pl-12 rounded-2xl text-sm font-bold focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-             </div>
-             <button 
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white/60 backdrop-blur-md p-2 rounded-[2rem] border border-white/40 shadow-sm sticky top-24 z-30">
+          <div className="flex items-center gap-2 w-full lg:w-auto p-2">
+            <div className="relative flex-1 lg:w-80 group">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-blue-500 transition-colors">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+              </span>
+              <input
+                type="text"
+                placeholder="Buscar patente o cliente..."
+                className="w-full bg-slate-100/50 border-none p-4 pl-12 rounded-2xl text-sm font-bold focus:ring-2 focus:ring-blue-500/50 focus:bg-white transition-all outline-none placeholder:text-slate-400"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+            <button
               onClick={onRefresh}
               disabled={isLoading}
-              className={`p-4 rounded-2xl bg-slate-100 text-slate-500 hover:text-blue-600 transition-all active:scale-90 ${isLoading ? 'opacity-50' : ''}`}
+              className={`p-4 rounded-2xl bg-white text-slate-500 hover:text-blue-600 shadow-sm hover:shadow transition-all active:scale-90 ${isLoading ? 'opacity-50' : ''}`}
             >
               <svg className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0">
+          <div className="flex flex-wrap gap-2 w-full lg:w-auto overflow-x-auto pb-2 lg:pb-0 px-2 sm:px-0">
             {['TODAS', 'URGENTES', 'PROCESO', 'PENDIENTES'].map((f) => (
               <button
                 key={f}
                 onClick={() => setFilter(f)}
-                className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border-2 ${filter === f ? 'bg-blue-600 border-blue-600 text-white shadow-lg' : 'bg-white border-slate-100 text-slate-400 hover:border-slate-300'}`}
+                className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${filter === f ? 'bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-900/20' : 'bg-white border-slate-200 text-slate-400 hover:border-slate-300 hover:text-slate-600'}`}
               >
                 {f}
               </button>
@@ -227,8 +251,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
               <h3 className="text-xl font-black text-slate-800 uppercase tracking-tighter">Sin coincidencias</h3>
               <p className="text-slate-400 font-bold text-sm mt-1 mb-8">No encontramos órdenes que coincidan con tu búsqueda.</p>
-              <button 
-                onClick={() => {setFilter('TODAS'); setSearchQuery('');}} 
+              <button
+                onClick={() => { setFilter('TODAS'); setSearchQuery(''); }}
                 className="px-8 py-3 bg-blue-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-200"
               >
                 Ver todo el tablero
@@ -237,6 +261,16 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
         </div>
       </div>
+
+      {showUserManagement && (
+        <UserManagement
+          users={users}
+          onUpdateUser={onUpdateUser}
+          onCreateUser={onCreateUser}
+          onDeleteUser={onDeleteUser}
+          onClose={() => setShowUserManagement(false)}
+        />
+      )}
     </div>
   );
 };

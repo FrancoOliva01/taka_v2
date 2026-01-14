@@ -2,12 +2,13 @@
 import { Priority, Status, UserRole, User, OT } from './types';
 
 export const USERS: User[] = [
-  { id: '1', nombre: 'Admin Jorge', rol: UserRole.ADMIN },
-  { id: '2', nombre: 'Juan Mecánico', rol: UserRole.MECANICO },
-  { id: '3', nombre: 'Pedro Mecánico', rol: UserRole.MECANICO },
-  { id: '4', nombre: 'Carlos', rol: UserRole.MECANICO },
-  { id: '5', nombre: 'Seba', rol: UserRole.MECANICO },
-  { id: '6', nombre: 'Héctor', rol: UserRole.MECANICO },
+  { id: '1', nombre: 'Admin Jorge', rol: UserRole.ADMIN, password: '1234' },
+  { id: '7', nombre: 'Roberto Supervisor', rol: UserRole.SUPERVISOR, password: '2020' },
+  { id: '2', nombre: 'Juan Mecánico', rol: UserRole.MECANICO, password: '0000' },
+  { id: '3', nombre: 'Pedro Mecánico', rol: UserRole.MECANICO, password: '0000' },
+  { id: '4', nombre: 'Carlos', rol: UserRole.MECANICO, password: '0000' },
+  { id: '5', nombre: 'Seba', rol: UserRole.MECANICO, password: '0000' },
+  { id: '6', nombre: 'Héctor', rol: UserRole.MECANICO, password: '0000' },
 ];
 
 export const VEHICLE_TYPES = [

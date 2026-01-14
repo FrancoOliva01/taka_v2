@@ -11,44 +11,46 @@ interface MecanicoDashboardProps {
   isLoading?: boolean;
 }
 
-const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({ 
-  ots, 
-  onOTClick, 
-  onRefresh, 
+const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({
+  ots,
+  onOTClick,
+  onRefresh,
   onUpdateStatus,
-  isLoading 
+  isLoading
 }) => {
   // Mostramos todas las órdenes que no estén terminadas para el trabajo diario
   const currentOts = ots.filter(ot => ot.estado !== Status.TERMINADA);
-  
+
   // Órdenes terminadas recientemente para referencia
   const recentlyFinished = ots.filter(ot => ot.estado === Status.TERMINADA);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 animate-in fade-in duration-500">
       {/* Panel de Estado del Operario */}
-      <div className="bg-slate-900 text-white p-6 rounded-[2.5rem] shadow-2xl flex justify-between items-center relative overflow-hidden">
+      <div className="group bg-gradient-to-br from-slate-900 to-slate-800 text-white p-6 sm:p-8 rounded-[2.5rem] shadow-2xl flex justify-between items-center relative overflow-hidden transition-all hover:scale-[1.01]">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-600/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-blue-600/30 transition-colors duration-700"></div>
+        <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/20 rounded-full blur-2xl translate-y-1/4 -translate-x-1/4"></div>
+
         <div className="relative z-10">
-          <h2 className="text-2xl font-black mb-1 uppercase tracking-tighter italic">Mi Taller</h2>
+          <h2 className="text-3xl font-black mb-2 uppercase tracking-tighter italic">Mi Taller</h2>
           <div className="flex gap-4 mt-2">
-            <div className="flex items-center gap-2">
-              <span className="w-2 h-2 bg-blue-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(59,130,246,1)]"></span>
-              <p className="text-blue-100/70 text-[10px] font-black uppercase tracking-widest">
+            <div className="flex items-center gap-2 bg-white/10 px-3 py-1 rounded-full backdrop-blur-sm border border-white/5">
+              <span className="w-2 h-2 bg-blue-400 rounded-full animate-pulse shadow-[0_0_10px_rgba(59,130,246,1)]"></span>
+              <p className="text-blue-100 text-[10px] font-black uppercase tracking-widest leading-none">
                 {currentOts.length} Vehículos Asignados
               </p>
             </div>
           </div>
         </div>
-        <button 
+        <button
           onClick={onRefresh}
           disabled={isLoading}
-          className={`p-4 bg-white/10 rounded-2xl hover:bg-white/20 transition-all active:scale-90 relative z-10 ${isLoading ? 'opacity-50' : ''}`}
+          className={`p-4 bg-white/10 rounded-2xl hover:bg-white/20 border border-white/10 transition-all active:scale-90 relative z-10 group-hover:rotate-12 ${isLoading ? 'opacity-50' : ''}`}
         >
           <svg className={`w-6 h-6 text-white ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
           </svg>
         </button>
-        <div className="absolute -right-10 -top-10 w-40 h-40 bg-blue-600/20 rounded-full blur-3xl"></div>
       </div>
 
       {/* LISTA DE TRABAJO COMPLETA */}
@@ -60,13 +62,13 @@ const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({
           </div>
           <span className="text-[9px] font-black text-slate-400 uppercase italic">Selecciona para cargar avance</span>
         </div>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {currentOts.length > 0 ? (
             currentOts.map(ot => (
               <div key={ot.id_ot} className="relative transition-all transform active:scale-[0.98]">
                 <OTCard ot={ot} onClick={() => onOTClick(ot)} />
-                
+
                 {/* Badge de estado mejorado para mecánicos */}
                 <div className="absolute -top-2 -right-1 flex gap-2">
                   {ot.estado === Status.EN_PROCESO && (
@@ -106,8 +108,8 @@ const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 grayscale hover:grayscale-0 transition-all">
             {recentlyFinished.slice(0, 4).map(ot => (
-              <div 
-                key={ot.id_ot} 
+              <div
+                key={ot.id_ot}
                 onClick={() => onOTClick(ot)}
                 className="bg-white p-4 rounded-2xl text-center border border-slate-200 shadow-sm cursor-pointer active:scale-95"
               >
