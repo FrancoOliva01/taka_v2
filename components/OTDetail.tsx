@@ -26,7 +26,7 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
     trabajo: '',
     repuestos: '',
     observaciones: '',
-    estado: ot.estado,
+    estado: Status.EN_PROCESO, // Por defecto "En Proceso"
   });
 
   // Endpoint específico para el reporte de avance de mecánicos
@@ -195,7 +195,7 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
           trabajo: '',
           repuestos: '',
           observaciones: '',
-          estado: ot.estado,
+          estado: Status.EN_PROCESO,
         });
       } else {
         setToast({ message: 'Error al sincronizar. Intente nuevamente.', type: 'error' });

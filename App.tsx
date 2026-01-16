@@ -214,8 +214,8 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-100 via-zinc-100 to-indigo-50 font-sans text-slate-900 pb-20 sm:pb-0">
-      {/* Botones flotantes en esquina superior derecha */}
-      <div className="fixed top-4 right-4 z-50 flex items-center gap-2">
+      {/* Botones flotantes en esquina inferior derecha */}
+      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
         <button
           onClick={() => fetchOts()}
           disabled={isLoading}
