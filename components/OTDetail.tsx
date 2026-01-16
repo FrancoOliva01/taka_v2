@@ -1,7 +1,9 @@
 
+
 import React, { useState, useEffect, useRef } from 'react';
 import { OT, UserRole, Status, Priority } from '../types';
 import { PRIORITY_COLORS, STATUS_COLORS } from '../constants';
+import Toast from './Toast';
 
 interface OTDetailProps {
   ot: OT;
@@ -15,6 +17,7 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAdminChangingStatus, setIsAdminChangingStatus] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
   const recognitionRef = useRef<any>(null);
 
   // State del formulario de avance (Mecánico)
@@ -118,6 +121,32 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
     }
   };
 
+
+  // Cargar borrador al abrir el formulario
+  useEffect(() => {
+    if (showForm) {
+      const draftKey = `draft_avance_${ot.id_ot}`;
+      const savedDraft = localStorage.getItem(draftKey);
+      if (savedDraft) {
+        try {
+          const draft = JSON.parse(savedDraft);
+          setAvance(draft);
+          setToast({ message: 'Borrador recuperado', type: 'info' });
+        } catch (e) {
+          console.error('Error loading draft', e);
+        }
+      }
+    }
+  }, [showForm, ot.id_ot]);
+
+  // Guardar borrador automáticamente
+  useEffect(() => {
+    if (showForm && (avance.trabajo || avance.repuestos || avance.horas > 0)) {
+      const draftKey = `draft_avance_${ot.id_ot}`;
+      localStorage.setItem(draftKey, JSON.stringify(avance));
+    }
+  }, [avance, showForm, ot.id_ot]);
+
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -148,13 +177,31 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
       });
 
       if (response.ok) {
+        // Limpiar borrador
+        localStorage.removeItem(`draft_avance_${ot.id_ot}`);
+
+        // Mostrar toast de éxito
+        setToast({ message: '¡Avance registrado con éxito!', type: 'success' });
+
+        // Esperar un poco para que se vea el toast
+        await new Promise(resolve => setTimeout(resolve, 1500));
+
         await onUpdate(updatedOT, { from_avance_form: true });
         setShowForm(false);
+
+        // Resetear formulario
+        setAvance({
+          horas: 0,
+          trabajo: '',
+          repuestos: '',
+          observaciones: '',
+          estado: ot.estado,
+        });
       } else {
-        alert("Error al sincronizar el avance. Intente nuevamente.");
+        setToast({ message: 'Error al sincronizar. Intente nuevamente.', type: 'error' });
       }
     } catch (err) {
-      alert("Error de conexión al reportar avance.");
+      setToast({ message: 'Error de conexión. Verifique su internet.', type: 'error' });
     } finally {
       setIsSubmitting(false);
     }
@@ -360,25 +407,48 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
             </form>
           </div>
 
-          {/* Fixed Footer Action */}
-          <div className="bg-white border-t border-slate-200 p-4 shrink-0">
+          {/* Fixed Footer Action - MEJORADO */}
+          <div className="bg-gradient-to-t from-white via-white to-transparent border-t-2 border-slate-200 p-4 sm:p-6 shrink-0 shadow-[0_-10px_30px_rgba(0,0,0,0.1)]">
+            {/* Indicador de campos requeridos */}
+            {!avance.trabajo && (
+              <div className="mb-3 p-2 bg-yellow-50 border border-yellow-200 rounded-lg flex items-center gap-2">
+                <svg className="w-4 h-4 text-yellow-600" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
+                <span className="text-xs font-bold text-yellow-800">Completá el detalle del trabajo</span>
+              </div>
+            )}
+
             <button
               form="avance-form"
               type="submit"
-              disabled={isSubmitting}
-              className={`w-full bg-slate-900 text-white font-black py-4 rounded-xl shadow-lg active:scale-95 transition-all text-lg uppercase tracking-widest flex items-center justify-center gap-3 ${isSubmitting ? 'opacity-80' : ''}`}
+              disabled={isSubmitting || !avance.trabajo}
+              className={`w-full font-black py-5 rounded-2xl shadow-2xl transition-all text-base sm:text-lg uppercase tracking-widest flex items-center justify-center gap-3 ${isSubmitting || !avance.trabajo
+                ? 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                : 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-blue-500/50 active:scale-95 hover:scale-[1.02]'
+                }`}
             >
               {isSubmitting ? (
-                <div className="w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                <>
+                  <div className="w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  <span>Enviando...</span>
+                </>
               ) : (
                 <>
-                  <span>Confirmar Avance</span>
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
+                  <span>Confirmar Avance</span>
                 </>
               )}
             </button>
           </div>
         </div>
+      )}
+
+      {/* Toast Notifications */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
       )}
     </div>
   );
