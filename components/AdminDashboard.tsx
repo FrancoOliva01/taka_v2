@@ -134,13 +134,12 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="min-h-screen bg-slate-50 relative">
 
       {/* HEADER / TOP BAR */}
-      <div className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 px-6 py-4 flex justify-between items-center">
+      <div className="sticky top-0 z-40 px-4 py-4 flex justify-between items-center bg-slate-50/50 backdrop-blur-sm">
         <div className="flex items-center gap-4">
           {/* Hamburger Menu Button */}
-          <button onClick={() => setIsDrawerOpen(true)} className="p-2 hover:bg-slate-100 rounded-xl transition-colors">
-            <svg className="w-8 h-8 text-slate-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+          <button onClick={() => setIsDrawerOpen(true)} className="p-3 bg-white shadow-md border border-slate-200 rounded-2xl hover:bg-slate-50 transition-all active:scale-95">
+            <svg className="w-6 h-6 text-slate-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 6h16M4 12h16M4 18h16"></path></svg>
           </button>
-          <img src="/taka_logo.png" alt="TAKA" className="h-8 object-contain" />
         </div>
 
         {/* Create Button (Floating Action Button style in mobile, regular in desktop) */}
@@ -178,6 +177,16 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               {/* Menu Items */}
               <nav className="space-y-2">
+                <button
+                  onClick={() => { onRefresh?.(); setIsDrawerOpen(false); }}
+                  className="w-full text-left p-4 rounded-xl hover:bg-white/10 transition-all flex items-center gap-4 group"
+                >
+                  <span className="p-2 bg-blue-600/20 text-blue-400 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-all">
+                    <svg className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                  </span>
+                  <span className="font-bold text-slate-300 group-hover:text-white">Actualizar Lista</span>
+                </button>
+
                 <button
                   onClick={() => { setShowUserManagement(true); setIsDrawerOpen(false); }}
                   className="w-full text-left p-4 rounded-xl hover:bg-white/10 transition-all flex items-center gap-4 group"

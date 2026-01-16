@@ -21,8 +21,14 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
   const recognitionRef = useRef<any>(null);
 
   // State del formulario de avance (Mecánico)
-  const [avance, setAvance] = useState({
-    horas: 0,
+  const [avance, setAvance] = useState<{
+    horas: number | string;
+    trabajo: string;
+    repuestos: string;
+    observaciones: string;
+    estado: Status;
+  }>({
+    horas: '', // Empezamos vacío para que no moleste el 0
     trabajo: '',
     repuestos: '',
     observaciones: '',
@@ -168,7 +174,7 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
           patente: ot.patente,
           mecanico: ot.mecanico_asignado,
           nuevo_estado: avance.estado,
-          horas_trabajadas: avance.horas,
+          horas_trabajadas: Number(avance.horas) || 0,
           detalle_avance: avance.trabajo,
           repuestos_usados: avance.repuestos,
           nota_mecanico: avance.observaciones,
@@ -191,7 +197,7 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
 
         // Resetear formulario
         setAvance({
-          horas: 0,
+          horas: '',
           trabajo: '',
           repuestos: '',
           observaciones: '',
@@ -358,15 +364,17 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
                 <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
                   <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Horas Trabajadas</label>
                   <div className="flex items-center gap-4">
-                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: Math.max(0, p.horas - 0.5) }))} className="w-10 h-10 rounded-xl bg-slate-100 font-black text-slate-500 text-xl">-</button>
+                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: Math.max(0, (Number(p.horas) || 0) - 0.5) }))} className="w-10 h-10 rounded-xl bg-slate-100 font-black text-slate-500 text-xl">-</button>
                     <input
                       type="number"
                       step="0.5"
+                      placeholder="0.0"
                       className="w-full text-center text-3xl font-black text-slate-800 outline-none"
                       value={avance.horas}
-                      onChange={e => setAvance({ ...avance, horas: parseFloat(e.target.value) })}
+                      onFocus={(e) => e.target.select()}
+                      onChange={e => setAvance({ ...avance, horas: e.target.value })}
                     />
-                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: p.horas + 0.5 }))} className="w-10 h-10 rounded-xl bg-blue-100 font-black text-blue-600 text-xl">+</button>
+                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: (Number(p.horas) || 0) + 0.5 }))} className="w-10 h-10 rounded-xl bg-blue-100 font-black text-blue-600 text-xl">+</button>
                   </div>
                 </div>
 

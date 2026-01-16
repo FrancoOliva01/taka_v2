@@ -214,26 +214,6 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-100 via-zinc-100 to-indigo-50 font-sans text-slate-900 pb-20 sm:pb-0">
-      {/* Botones flotantes en esquina inferior derecha */}
-      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
-        <button
-          onClick={() => fetchOts()}
-          disabled={isLoading}
-          className="p-3 bg-white/90 backdrop-blur-sm hover:bg-white rounded-xl transition-all active:scale-95 shadow-lg border border-slate-200"
-        >
-          <svg className={`w-5 h-5 text-blue-600 transition-colors ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
-          </svg>
-        </button>
-        <button
-          onClick={handleLogout}
-          className="p-3 bg-white/90 backdrop-blur-sm hover:bg-red-50 rounded-xl border border-slate-200 transition-all active:scale-95 shadow-lg"
-        >
-          <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
-          </svg>
-        </button>
-      </div>
 
       {error && (
         <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 animate-fade-in-up">
@@ -276,6 +256,7 @@ const App: React.FC = () => {
                     onRefresh={() => fetchOts()}
                     onUpdateStatus={handleQuickStatusUpdate}
                     isLoading={isLoading}
+                    onLogout={handleLogout}
                   />
                 )}
                 {view === 'create' && (
