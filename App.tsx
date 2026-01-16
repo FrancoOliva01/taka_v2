@@ -214,25 +214,26 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-slate-100 via-zinc-100 to-indigo-50 font-sans text-slate-900 pb-20 sm:pb-0">
-      <header className="fixed top-2 sm:top-6 left-2 sm:left-6 right-2 sm:right-6 z-50 rounded-2xl glass-dark p-3 sm:p-4 flex justify-center shadow-2xl transition-all duration-300 animate-fade-in-up">
-        <div className="max-w-[1920px] mx-auto px-4 sm:px-8 py-5 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <img
-              src="/taka_logo.png"
-              alt="TAKA Soluciones"
-              className="h-12 w-auto object-contain hover:opacity-90 transition-opacity"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => fetchOts()} disabled={isLoading} className="p-2.5 sm:p-3 bg-slate-800/50 hover:bg-slate-700 rounded-xl transition-all active:scale-95 border border-white/10 group">
-              <svg className={`w-5 h-5 text-blue-400 group-hover:text-blue-300 transition-colors ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-            </button>
-            <button onClick={handleLogout} className="p-2.5 sm:p-3 bg-red-500/10 text-red-400 hover:bg-red-500/20 rounded-xl border border-red-500/20 transition-all active:scale-95">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
-            </button>
-          </div>
-        </div>
-      </header>
+      {/* Botones flotantes en esquina superior derecha */}
+      <div className="fixed top-4 right-4 z-50 flex items-center gap-2">
+        <button
+          onClick={() => fetchOts()}
+          disabled={isLoading}
+          className="p-3 bg-white/90 backdrop-blur-sm hover:bg-white rounded-xl transition-all active:scale-95 shadow-lg border border-slate-200"
+        >
+          <svg className={`w-5 h-5 text-blue-600 transition-colors ${isLoading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+        </button>
+        <button
+          onClick={handleLogout}
+          className="p-3 bg-white/90 backdrop-blur-sm hover:bg-red-50 rounded-xl border border-slate-200 transition-all active:scale-95 shadow-lg"
+        >
+          <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
+          </svg>
+        </button>
+      </div>
 
       {error && (
         <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 animate-fade-in-up">
@@ -243,7 +244,7 @@ const App: React.FC = () => {
         </div>
       )}
 
-      <main className="flex-1 flex justify-center pt-24 sm:pt-32 p-4 animate-fade-in">
+      <main className="flex-1 flex justify-center pt-4 p-4 animate-fade-in">
         <div className="w-full max-w-7xl relative flex flex-col">
           <div className="flex-1 overflow-y-auto pb-24 custom-scrollbar">
             {isLoading && ots.length === 0 ? (
