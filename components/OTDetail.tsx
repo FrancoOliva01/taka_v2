@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { OT, UserRole, Status, Priority } from '../types';
 import { PRIORITY_COLORS, STATUS_COLORS } from '../constants';
 
@@ -13,6 +13,11 @@ interface OTDetailProps {
 const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) => {
   const [showForm, setShowForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAdminChangingStatus, setIsAdminChangingStatus] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+
+  // State del formulario de avance (Mecánico)
   const [avance, setAvance] = useState({
     horas: 0,
     trabajo: '',
@@ -23,11 +28,100 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
 
   // Endpoint específico para el reporte de avance de mecánicos
   const MECANICO_AVANCE_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/f8a50643-b1de-43a7-aae5-ad19c6b6e9bc';
+  const START_WORK_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/05ed92df-b427-4881-b248-32054c426e47';
+
+  // Opciones de Estado disponibles para Mecánicos
+  const MECHANIC_STATUS_OPTIONS = [
+    { value: Status.EN_PROCESO, label: 'En Proceso', color: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
+    { value: Status.ESPERA_REPUESTO, label: 'Espera Repuesto', color: 'bg-orange-100 text-orange-800 border-orange-200' },
+    { value: Status.TERMINADA, label: 'Terminado', color: 'bg-green-100 text-green-800 border-green-200' },
+  ];
+
+  // --- SPEECH RECOGNITION SETUP ---
+  useEffect(() => {
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      // @ts-ignore
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.lang = 'es-AR';
+      recognitionRef.current.interimResults = false;
+
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setAvance(prev => {
+          const cleanTranscript = transcript.charAt(0).toUpperCase() + transcript.slice(1);
+          return {
+            ...prev,
+            trabajo: prev.trabajo ? `${prev.trabajo} ${cleanTranscript}.` : `${cleanTranscript}.`
+          };
+        });
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error("Speech recognition error", event.error);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, []);
+
+  const toggleMic = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+    } else {
+      try {
+        recognitionRef.current?.start();
+        setIsListening(true);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+  };
+
+
+  // Admin Actions (Solo cambio de estado)
+  const handleAdminStatusChange = async (newStatus: Status) => {
+    if (!confirm(`¿Cambiar estado a ${newStatus}?`)) return;
+
+    setIsAdminChangingStatus(true);
+    try {
+      // Si el admin pone estado ABIERTA, disparamos webhook de inicio
+      if (newStatus === Status.ABIERTA) {
+        fetch(START_WORK_WEBHOOK, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id_ot: ot.id_ot,
+            fecha_inicio_real: new Date().toLocaleString('es-AR'),
+            accion: 'INICIO_TRABAJO_ADMIN'
+          })
+        }).catch(e => console.error("Webhook start error", e));
+      }
+
+      const updatedOT = { ...ot, estado: newStatus };
+      if (newStatus === Status.TERMINADA) {
+        updatedOT.fecha_fin = new Date().toISOString().split('T')[0];
+      }
+      await onUpdate(updatedOT, {
+        nota_admin: `Cambio de estado manual por Admin a ${newStatus}`
+      });
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setIsAdminChangingStatus(false);
+    }
+  };
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
+
     const updatedOT: OT = {
       ...ot,
       estado: avance.estado,
@@ -54,10 +148,8 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
       });
 
       if (response.ok) {
-        // Si el reporte de avance se guardó, llamamos al onUpdate de App para refrescar la lista general
-        await onUpdate(updatedOT, { 
-          from_avance_form: true 
-        });
+        await onUpdate(updatedOT, { from_avance_form: true });
+        setShowForm(false);
       } else {
         alert("Error al sincronizar el avance. Intente nuevamente.");
       }
@@ -68,152 +160,224 @@ const OTDetail: React.FC<OTDetailProps> = ({ ot, userRole, onBack, onUpdate }) =
     }
   };
 
+  // Prevent background scroll when modal is open
+  useEffect(() => {
+    if (showForm) document.body.style.overflow = 'hidden';
+    else document.body.style.overflow = 'auto';
+    return () => { document.body.style.overflow = 'auto'; };
+  }, [showForm]);
+
   return (
-    <div className="p-4 sm:p-8 max-w-4xl mx-auto space-y-6">
-      <div className="flex items-center gap-3 border-b border-slate-200 pb-4">
-        <button onClick={onBack} className="p-2 hover:bg-slate-200 rounded-full text-slate-400 transition-colors">← Volver</button>
-        <h2 className="text-2xl font-black text-slate-800 tracking-tight italic">Orden {ot.id_ot}</h2>
-      </div>
+    <div className="min-h-full bg-slate-50 pb-20">
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Info Principal */}
-        <div className="md:col-span-2 space-y-6">
-          <div className="bg-white rounded-3xl p-8 border border-slate-200 shadow-sm space-y-6">
-            <div className="flex justify-between items-start">
-              <div className="space-y-1">
-                <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Unidad Asignada</p>
-                <h3 className="text-3xl font-black text-slate-900 uppercase tracking-tighter leading-none">{ot.patente}</h3>
-                <p className="text-lg text-slate-500 font-bold">{ot.vehiculo}</p>
-              </div>
-              <span className={`px-4 py-1.5 rounded-full text-xs font-black border shadow-sm ${PRIORITY_COLORS[ot.prioridad]}`}>
-                PRIORIDAD {ot.prioridad.toUpperCase()}
-              </span>
-            </div>
-
-            <div className="bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-inner">
-              <p className="text-xs font-black text-slate-400 uppercase mb-3 tracking-widest">Trabajo Solicitado</p>
-              <p className="text-slate-800 font-semibold text-lg leading-relaxed">{ot.trabajo}</p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-8 pt-4">
-              <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Cliente</p>
-                <p className="font-bold text-slate-700 text-lg uppercase">{ot.cliente}</p>
-              </div>
-              <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Ingreso</p>
-                <p className="font-bold text-slate-700 text-lg">{ot.fecha_inicio}</p>
-              </div>
-            </div>
-          </div>
+      {/* HEADER SIMPLIFICADO */}
+      <div className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center gap-3">
+        <button onClick={onBack} className="p-2 -ml-2 hover:bg-slate-100 rounded-full text-slate-500 transition-colors">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
+        </button>
+        <div>
+          <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest leading-none mb-1">Orden de Trabajo</p>
+          <h2 className="text-xl font-black text-slate-800 tracking-tighter leading-none">#{ot.id_ot}</h2>
         </div>
-
-        {/* Sidebar de Acciones */}
-        <div className="space-y-4">
-          <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden">
-            <p className="text-[10px] font-black text-slate-400 uppercase mb-4 tracking-widest">Estado Actual</p>
-            <div className={`text-center py-3 rounded-xl font-black text-sm mb-6 ${STATUS_COLORS[ot.estado]}`}>
-              {ot.estado.toUpperCase()}
-            </div>
-            <div className="space-y-4 border-t border-slate-800 pt-4 relative z-10">
-              <div>
-                <p className="text-[10px] font-black text-slate-500 uppercase">Mecánicos</p>
-                <p className="font-bold text-blue-400 text-sm">{ot.mecanico_asignado}</p>
-              </div>
-            </div>
-            <div className="absolute -right-10 -bottom-10 w-32 h-32 bg-blue-500/10 rounded-full blur-2xl"></div>
-          </div>
-
-          {!showForm && (
-            <button 
-              onClick={() => setShowForm(true)}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black py-6 rounded-[2rem] shadow-2xl shadow-blue-200 active:scale-[0.98] transition flex justify-center items-center gap-4 text-xl border-4 border-white"
-            >
-              <span className="text-2xl">📋</span> CARGAR AVANCE
-            </button>
-          )}
+        <div className="ml-auto">
+          <span className={`px-3 py-1 rounded-full text-[10px] font-black border shadow-sm uppercase ${PRIORITY_COLORS[ot.prioridad]}`}>
+            {ot.prioridad}
+          </span>
         </div>
       </div>
 
-      {showForm && (
-        <div className="animate-in fade-in slide-in-from-top-6 duration-500">
-          <form onSubmit={handleUpdate} className="bg-white border-4 border-blue-600 p-8 rounded-[3rem] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.3)] space-y-8">
-            <div className="flex justify-between items-center border-b-2 border-slate-50 pb-6">
+      <div className="p-4 space-y-6 max-w-3xl mx-auto">
+
+        {/* INFO PRINCIPAL COMPACTA */}
+        <div className="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-200 relative overflow-hidden">
+          <div className="relative z-10 space-y-4">
+            <div>
+              <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-1">Vehículo / Unidad</p>
+              <h3 className="text-4xl font-black text-slate-900 uppercase tracking-tighter leading-none">{ot.patente}</h3>
+              <p className="text-lg text-slate-500 font-bold">{ot.vehiculo}</p>
+            </div>
+            <div className="pt-4 border-t border-slate-100">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Trabajo a realizar</p>
+              <p className="text-slate-800 font-bold text-lg leading-snug">{ot.trabajo}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-4 pt-2">
               <div>
-                <h3 className="text-2xl font-black uppercase text-slate-900 tracking-tighter">Reporte de Avance</h3>
-                <p className="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em] mt-1">Registrando en Orden #{ot.id_ot}</p>
+                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Cliente</p>
+                <p className="font-bold text-slate-700 text-sm">{ot.cliente}</p>
               </div>
-              <button type="button" onClick={() => setShowForm(false)} className="p-3 bg-slate-100 hover:bg-red-50 text-slate-400 hover:text-red-500 rounded-2xl transition-all">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </div>
+          </div>
+          {/* Decorative BG */}
+          <div className="absolute top-0 right-0 w-32 h-32 bg-slate-50 rounded-bl-[100px] -z-0"></div>
+        </div>
+
+        {/* ESTADO ACTUAL */}
+        <div className="bg-slate-900 text-white rounded-[2rem] p-6 shadow-xl relative overflow-hidden">
+          <div className="flex justify-between items-center mb-6 relative z-10">
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Estado Actual</p>
+            <div className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase ${STATUS_COLORS[ot.estado]}`}>
+              {ot.estado}
+            </div>
+          </div>
+
+          {/* ACTION AREA - DEPENDS ON ROLE */}
+          <div className="relative z-10">
+            {userRole === UserRole.ADMIN || userRole === UserRole.SUPERVISOR ? (
+              <div className="bg-white/10 rounded-xl p-4 backdrop-blur-sm border border-white/5">
+                <p className="text-[10px] font-bold text-slate-300 uppercase mb-3 text-center">Cambiar Estado (Admin)</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(Object.values(Status) as Status[]).map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => handleAdminStatusChange(s)}
+                      disabled={ot.estado === s || isAdminChangingStatus}
+                      className={`py-2 rounded-lg text-[10px] font-black uppercase transition-all ${ot.estado === s ? 'bg-white text-slate-900 opacity-50' : 'bg-slate-800 hover:bg-blue-600 text-white border border-slate-700'}`}
+                    >
+                      {s === Status.ESPERA_REPUESTO ? 'Espera Rep.' : s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              // MECANICO VIEW
+              <button
+                onClick={() => setShowForm(true)}
+                className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-4 rounded-xl shadow-lg shadow-blue-900/50 active:scale-95 transition-all flex items-center justify-center gap-3 group"
+              >
+                <span className="p-1 bg-white/20 rounded-full"><svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4" /></svg></span>
+                <span className="uppercase tracking-widest text-sm">Cargar Avance</span>
               </button>
-            </div>
+            )}
+          </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <div className="space-y-6">
-                <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-3 ml-1 tracking-widest">Horas Dedicadas *</label>
-                  <input 
-                    required
-                    type="number" 
-                    step="0.5"
-                    className="w-full bg-white border-2 border-slate-200 p-5 rounded-2xl text-slate-900 font-black text-2xl outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100 transition-all text-center"
-                    placeholder="0.0"
-                    value={avance.horas || ''}
-                    onChange={e => setAvance({...avance, horas: parseFloat(e.target.value)})}
-                  />
-                </div>
-                <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-3 ml-1 tracking-widest">Estado Post-Trabajo</label>
-                  <select 
-                    className="w-full bg-white border-2 border-slate-200 p-5 rounded-2xl text-slate-900 font-black outline-none appearance-none cursor-pointer uppercase text-sm tracking-widest"
-                    value={avance.estado}
-                    onChange={e => setAvance({...avance, estado: e.target.value as Status})}
-                  >
-                    {Object.values(Status).map(s => <option key={s} value={s}>{s}</option>)}
-                  </select>
+          {/* Avatar Pile */}
+          <div className="mt-6 pt-4 border-t border-white/10 relative z-10">
+            <p className="text-[10px] font-black text-slate-500 uppercase mb-2">Equipo Asignado</p>
+            <p className="text-sm font-bold text-blue-300">{ot.mecanico_asignado}</p>
+          </div>
+        </div>
+
+      </div>
+
+      {/* FULL SCREEN MODAL - CARGAR AVANCE */}
+      {showForm && (
+        <div className="fixed inset-0 z-50 bg-slate-50 flex flex-col animate-in slide-in-from-bottom duration-300">
+          {/* Modal Header */}
+          <div className="bg-white px-6 py-4 border-b border-slate-200 flex justify-between items-center shadow-sm shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="p-2 -ml-2 text-slate-400 hover:text-slate-600 font-bold uppercase text-xs flex items-center gap-1"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7"></path></svg>
+              Cancelar
+            </button>
+            <div className="text-right">
+              <p className="text-[10px] font-black uppercase text-blue-500 tracking-widest">Nueva Actividad</p>
+              <p className="font-bold text-slate-800 text-sm">Orden #{ot.id_ot}</p>
+            </div>
+          </div>
+
+          {/* Scrollable Content */}
+          <div className="flex-1 overflow-y-auto p-6 pb-32 custom-scrollbar">
+            <form id="avance-form" onSubmit={handleUpdate} className="max-w-md mx-auto space-y-8">
+
+              {/* Status Selection - Big Cards */}
+              <div className="space-y-3">
+                <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1">Estado Resultante</label>
+                <div className="grid grid-cols-1 gap-3">
+                  {MECHANIC_STATUS_OPTIONS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() => setAvance({ ...avance, estado: option.value })}
+                      className={`relative p-4 rounded-2xl border-2 text-left transition-all ${avance.estado === option.value ? 'border-blue-500 bg-white shadow-xl scale-[1.02] z-10' : 'border-transparent bg-white shadow-sm hover:bg-slate-50 opacity-60 grayscale'}`}
+                    >
+                      <div className={`w-3 h-3 rounded-full mb-2 ${option.value === Status.TERMINADA ? 'bg-green-500' : (option.value === Status.ESPERA_REPUESTO ? 'bg-orange-500' : 'bg-yellow-500')}`}></div>
+                      <p className="font-black text-slate-800 uppercase text-lg">{option.label}</p>
+
+                      {avance.estado === option.value && (
+                        <div className="absolute top-4 right-4 text-blue-600">
+                          <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" /></svg>
+                        </div>
+                      )}
+                    </button>
+                  ))}
                 </div>
               </div>
 
+              {/* Inputs */}
               <div className="space-y-6">
-                <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-3 ml-1 tracking-widest">Repuestos / Materiales</label>
-                  <textarea 
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+                  <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Horas Trabajadas</label>
+                  <div className="flex items-center gap-4">
+                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: Math.max(0, p.horas - 0.5) }))} className="w-10 h-10 rounded-xl bg-slate-100 font-black text-slate-500 text-xl">-</button>
+                    <input
+                      type="number"
+                      step="0.5"
+                      className="w-full text-center text-3xl font-black text-slate-800 outline-none"
+                      value={avance.horas}
+                      onChange={e => setAvance({ ...avance, horas: parseFloat(e.target.value) })}
+                    />
+                    <button type="button" onClick={() => setAvance(p => ({ ...p, horas: p.horas + 0.5 }))} className="w-10 h-10 rounded-xl bg-blue-100 font-black text-blue-600 text-xl">+</button>
+                  </div>
+                </div>
+
+                <div className="relative">
+                  <div className={`bg-white p-4 rounded-2xl border transition-all ${isListening ? 'border-red-400 ring-4 ring-red-100' : 'border-slate-200 focus-within:ring-2 focus-within:ring-blue-100 shadow-sm'}`}>
+                    <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Detalle del Trabajo *</label>
+                    <textarea
+                      required
+                      rows={3}
+                      className="w-full font-bold text-slate-700 outline-none resize-none placeholder:text-slate-300 text-sm bg-transparent"
+                      placeholder="Describí qué hiciste..."
+                      value={avance.trabajo}
+                      onChange={e => setAvance({ ...avance, trabajo: e.target.value })}
+                    />
+                    <button
+                      type="button"
+                      onClick={toggleMic}
+                      className={`absolute right-3 bottom-3 p-3 rounded-xl transition-all shadow-sm flex items-center gap-2 ${isListening ? 'bg-red-500 text-white animate-pulse' : 'bg-slate-100 text-slate-400 hover:bg-blue-100 hover:text-blue-600'}`}
+                    >
+                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                      {isListening && <span className="text-[10px] font-black uppercase">Escuchando...</span>}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm focus-within:ring-2 focus-within:ring-blue-100 transition-all">
+                  <label className="block text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Repuestos Usados</label>
+                  <textarea
                     rows={2}
-                    className="w-full bg-white border-2 border-slate-200 p-5 rounded-2xl text-slate-800 font-bold outline-none focus:border-blue-500 transition-all text-sm"
-                    placeholder="¿Qué materiales se usaron?"
+                    className="w-full font-bold text-slate-700 outline-none resize-none placeholder:text-slate-300 text-sm"
+                    placeholder="Listar repuestos..."
                     value={avance.repuestos}
-                    onChange={e => setAvance({...avance, repuestos: e.target.value})}
-                  />
-                </div>
-                <div className="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
-                  <label className="block text-[10px] font-black text-slate-500 uppercase mb-3 ml-1 tracking-widest">Detalle del Trabajo *</label>
-                  <textarea 
-                    required
-                    rows={2}
-                    className="w-full bg-white border-2 border-slate-200 p-5 rounded-2xl text-slate-800 font-bold outline-none focus:border-blue-500 transition-all text-sm"
-                    placeholder="Describe qué tareas realizaste..."
-                    value={avance.trabajo}
-                    onChange={e => setAvance({...avance, trabajo: e.target.value})}
+                    onChange={e => setAvance({ ...avance, repuestos: e.target.value })}
                   />
                 </div>
               </div>
-            </div>
 
-            <button 
+            </form>
+          </div>
+
+          {/* Fixed Footer Action */}
+          <div className="bg-white border-t border-slate-200 p-4 shrink-0">
+            <button
+              form="avance-form"
               type="submit"
               disabled={isSubmitting}
-              className={`w-full bg-slate-900 hover:bg-black text-white font-black py-7 rounded-[2rem] shadow-2xl active:scale-95 transition-all text-xl uppercase tracking-[0.2em] flex items-center justify-center gap-4 ${isSubmitting ? 'opacity-50' : ''}`}
+              className={`w-full bg-slate-900 text-white font-black py-4 rounded-xl shadow-lg active:scale-95 transition-all text-lg uppercase tracking-widest flex items-center justify-center gap-3 ${isSubmitting ? 'opacity-80' : ''}`}
             >
               {isSubmitting ? (
-                <div className="w-6 h-6 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-6 h-6 border-4 border-white/30 border-t-white rounded-full animate-spin"></div>
               ) : (
                 <>
-                  <span>ENVIAR REPORTE</span>
-                  <span className="text-2xl">→</span>
+                  <span>Confirmar Avance</span>
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
                 </>
               )}
             </button>
-          </form>
+          </div>
         </div>
       )}
     </div>

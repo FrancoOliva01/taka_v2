@@ -11,6 +11,7 @@ export enum Status {
   INGRESADO = 'Ingresado',
   ABIERTA = 'Abierta',
   EN_PROCESO = 'En proceso',
+  ESPERA_REPUESTO = 'Esperando repuesto',
   TERMINADA = 'Terminada'
 }
 
@@ -25,6 +26,7 @@ export interface User {
   nombre: string;
   rol: UserRole;
   password?: string; // PIN o contraseña
+  activo?: boolean; // Soft delete status
 }
 
 export interface OT {

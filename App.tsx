@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { User, UserRole, OT, Status, Priority } from './types';
 import { USERS } from './constants';
+import { userService } from './services/UserService';
 import Login from './components/Login';
 import AdminDashboard from './components/AdminDashboard';
 import MecanicoDashboard from './components/MecanicoDashboard';
@@ -9,16 +10,15 @@ import CreateOTForm from './components/CreateOTForm';
 import OTDetail from './components/OTDetail';
 
 const App: React.FC = () => {
-  const [users, setUsers] = useState<User[]>(() => {
-    const saved = localStorage.getItem('trucktrack_users');
-    return saved ? JSON.parse(saved) : USERS;
-  });
+  // User State Management via Service
+  const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [view, setView] = useState<'dashboard' | 'create' | 'detail'>('dashboard');
   const [ots, setOts] = useState<OT[]>([]);
   const [clientesBaseDatos, setClientesBaseDatos] = useState<string[]>([]);
   const [selectedOT, setSelectedOT] = useState<OT | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(true); // Loading state for users
   const [isLoadingClientes, setIsLoadingClientes] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,21 +26,58 @@ const App: React.FC = () => {
   const UPDATE_OT_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/83d3f040-5bec-4441-b16c-089f29407696';
   const GET_CLIENTES_WEBHOOK = 'https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/ccb66eb2-4099-4b42-8ea3-0e69747f4a5d';
 
+  // Load Users on Mount
   useEffect(() => {
-    localStorage.setItem('trucktrack_users', JSON.stringify(users));
-  }, [users]);
+    const loadUsers = async () => {
+      try {
+        const data = await userService.getAllUsers();
+        setUsers(data);
+      } catch (e) {
+        console.error("Failed to load users", e);
+      } finally {
+        setIsLoadingUsers(false);
+      }
+    };
+    loadUsers();
+  }, []);
 
-  const handleUpdateUserRole = (userId: string, newRole: UserRole) => {
+  const handleUpdateUserRole = async (userId: string, newRole: UserRole) => {
+    // Optimistic Update
+    const previousUsers = [...users];
     setUsers(prev => prev.map(u => u.id === userId ? { ...u, rol: newRole } : u));
+
+    try {
+      await userService.updateUser(userId, { rol: newRole });
+    } catch (e) {
+      // Revert on error
+      setUsers(previousUsers);
+      alert("Error al actualizar usuario");
+    }
   };
 
-  const handleCreateUser = (newUser: Omit<User, 'id'>) => {
-    const id = Math.random().toString(36).substr(2, 9);
-    setUsers(prev => [...prev, { ...newUser, id }]);
+  const handleCreateUser = async (newUser: Omit<User, 'id'>) => {
+    try {
+      const createdUser = await userService.createUser(newUser);
+      setUsers(prev => [...prev, createdUser]);
+    } catch (e) {
+      alert("Error al crear usuario");
+    }
   };
 
-  const handleDeleteUser = (userId: string) => {
+  const handleDeleteUser = async (userId: string) => {
+    if (userId === currentUser?.id) {
+      alert("No puedes eliminarte a ti mismo");
+      return;
+    }
+    const previousUsers = [...users];
     setUsers(prev => prev.filter(u => u.id !== userId));
+
+    try {
+      await userService.deleteUser(userId);
+    } catch (e) {
+      setUsers(previousUsers);
+      alert("Error al eliminar usuario");
+    }
   };
 
   const fetchClientesMaster = useCallback(async () => {
@@ -169,6 +206,8 @@ const App: React.FC = () => {
   const handleLogout = () => { setCurrentUser(null); setSelectedOT(null); setView('dashboard'); };
   const handleOpenCreateForm = () => { setView('create'); fetchClientesMaster(); };
 
+  if (isLoadingUsers) return <div className="min-h-screen flex items-center justify-center bg-slate-100"><div className="animate-spin h-8 w-8 border-4 border-blue-500 rounded-full border-t-transparent"></div></div>;
+
   if (!currentUser) return <Login onLogin={handleLogin} users={users} />;
 
   const isManagementRole = currentUser.rol === UserRole.ADMIN || currentUser.rol === UserRole.SUPERVISOR;
@@ -226,6 +265,7 @@ const App: React.FC = () => {
                     onUpdateUser={handleUpdateUserRole}
                     onCreateUser={handleCreateUser}
                     onDeleteUser={handleDeleteUser}
+                    onLogout={handleLogout}
                   />
                 )}
                 {currentUser.rol === UserRole.MECANICO && view === 'dashboard' && (

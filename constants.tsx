@@ -51,5 +51,6 @@ export const STATUS_COLORS = {
   [Status.INGRESADO]: 'bg-slate-200 text-slate-800 border-slate-300',
   [Status.ABIERTA]: 'bg-blue-200 text-blue-900 border-blue-300',
   [Status.EN_PROCESO]: 'bg-yellow-200 text-yellow-900 border-yellow-300',
+  [Status.ESPERA_REPUESTO]: 'bg-orange-200 text-orange-900 border-orange-300',
   [Status.TERMINADA]: 'bg-green-200 text-green-900 border-green-300',
 };
