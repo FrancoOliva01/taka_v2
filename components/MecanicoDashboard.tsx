@@ -31,15 +31,16 @@ const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({
   const handleStartWork = async (ot: OT) => {
     if (!onUpdateStatus) return;
     setStartingOTId(ot.id_ot);
-    // Simulamos delay o esperamos a la actualizacion
+
     try {
       console.log("Intentando iniciar trabajo webhook:", ot.id_ot);
 
-      // 1. Notificar Webhook de Inicio (Fecha Real)
-      // Usamos no-cors temporalmente para probar si el servidor recibe la petición aunque no responda headers
+      // 1. Actualizar Estado App PRIMERO (optimistic update)
+      await onUpdateStatus(ot, Status.ABIERTA);
+
+      // 2. Notificar Webhook de Inicio (en segundo plano)
       fetch('https://elasticos-taka-n8n.rayf2t.easypanel.host/webhook/05ed92df-b427-4881-b248-32054c426e47', {
         method: 'POST',
-        // mode: 'no-cors', // Uncomment if strictly testing connectivity ignoring response
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           id_ot: ot.id_ot,
@@ -54,8 +55,6 @@ const MecanicoDashboard: React.FC<MecanicoDashboardProps> = ({
         })
         .catch(err => console.error("CRITICAL ERROR webhook start:", err));
 
-      // 2. Actualizar Estado App
-      await onUpdateStatus(ot, Status.ABIERTA);
     } catch (error) {
       console.error("Error al iniciar trabajo", error);
     } finally {
